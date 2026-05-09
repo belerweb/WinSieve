@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'assets/**'
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    name: Build (Debug + Release)
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore WinSieve.csproj
+
+      - name: Build (Debug)
+        run: dotnet build WinSieve.csproj -c Debug --no-restore --nologo
+
+      - name: Build (Release)
+        run: dotnet build WinSieve.csproj -c Release --no-restore --nologo

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <RootNamespace>WinSieve</RootNamespace>
+    <AssemblyName>WinSieve</AssemblyName>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>assets\logo.ico</ApplicationIcon>
+    <Version>0.1.0</Version>
+    <Authors>WinSieve</Authors>
+    <Product>WinSieve</Product>
+    <Description>Lightweight disk space analyzer for Windows, inspired by OmniDiskSweeper.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 让 .ico 也作为运行期资源,Window.Icon 通过 pack URI 加载 -->
+    <Resource Include="assets\logo.ico" />
+  </ItemGroup>
+
+</Project>

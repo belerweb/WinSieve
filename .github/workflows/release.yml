@@ -1,0 +1,117 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version tag (e.g. v0.1.0). Used only for manual runs.'
+        required: true
+        default: 'v0.0.0-manual'
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: Publish (${{ matrix.rid }})
+    runs-on: windows-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        rid:
+          - win-x64
+          - win-arm64
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Resolve version
+        id: ver
+        shell: pwsh
+        run: |
+          $raw = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}" } else { "${{ inputs.version }}" }
+          $clean = $raw -replace '^v',''
+          if ([string]::IsNullOrWhiteSpace($clean)) { $clean = "0.0.0" }
+          "version=$clean" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          "tag=$raw"       | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Host "Version: $clean"
+
+      - name: Publish self-contained (single exe)
+        run: >
+          dotnet publish WinSieve.csproj
+          -c Release
+          -r ${{ matrix.rid }}
+          --self-contained true
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
+          -p:DebugType=embedded
+          -p:Version=${{ steps.ver.outputs.version }}
+          -o publish/${{ matrix.rid }}-self-contained
+
+      - name: Publish framework-dependent
+        run: >
+          dotnet publish WinSieve.csproj
+          -c Release
+          -r ${{ matrix.rid }}
+          --self-contained false
+          -p:DebugType=embedded
+          -p:Version=${{ steps.ver.outputs.version }}
+          -o publish/${{ matrix.rid }}-framework-dependent
+
+      - name: Zip artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+
+          $sc  = "dist/WinSieve-${{ steps.ver.outputs.version }}-${{ matrix.rid }}-self-contained.zip"
+          $fwd = "dist/WinSieve-${{ steps.ver.outputs.version }}-${{ matrix.rid }}-framework-dependent.zip"
+
+          Compress-Archive `
+            -Path publish/${{ matrix.rid }}-self-contained/* `
+            -DestinationPath $sc
+
+          Compress-Archive `
+            -Path publish/${{ matrix.rid }}-framework-dependent/* `
+            -DestinationPath $fwd
+
+          Get-ChildItem dist | Format-Table Name, Length
+
+      - name: Upload artifacts (workflow run)
+        uses: actions/upload-artifact@v4
+        with:
+          name: WinSieve-${{ matrix.rid }}
+          path: dist/*.zip
+          retention-days: 14
+
+  release:
+    name: Create GitHub Release
+    needs: publish
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: List artifacts
+        run: ls -la dist
+
+      - name: Create / update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.zip
+          generate_release_notes: true
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-') }}
