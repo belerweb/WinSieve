@@ -1,7 +1,12 @@
+using System;
 using System.ComponentModel;
+using System.Diagnostics;
+using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
 using WinSieve.Helpers;
 using WinSieve.Models;
+using WinSieve.Services;
 
 namespace WinSieve.ViewModels;
 
@@ -24,6 +29,8 @@ public sealed class FileNodeViewModel : ViewModelBase
             () => column.Main.RefreshNode(this),
             () => IsDirectory);
         DeleteCommand = new RelayCommand(() => column.Main.DeleteNode(this));
+        OpenInExplorerCommand = new RelayCommand(OpenInExplorer);
+        CopyPathCommand = new RelayCommand(CopyPath);
     }
 
     public FileNode Node { get; }
@@ -61,8 +68,13 @@ public sealed class FileNodeViewModel : ViewModelBase
         set => SetField(ref _relativeFraction, value);
     }
 
+    /// <summary>从系统拿到的小图标(16x16),按扩展名缓存。可能为 null。</summary>
+    public ImageSource? Icon => IconCache.Get(FullPath, IsDirectory);
+
     public ICommand RefreshCommand { get; }
     public ICommand DeleteCommand { get; }
+    public ICommand OpenInExplorerCommand { get; }
+    public ICommand CopyPathCommand { get; }
 
     private void OnNodePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -78,5 +90,33 @@ public sealed class FileNodeViewModel : ViewModelBase
     public void Detach()
     {
         Node.PropertyChanged -= OnNodePropertyChanged;
+    }
+
+    private void OpenInExplorer()
+    {
+        try
+        {
+            // 文件 → /select 让 Explorer 高亮选中;目录 → 直接打开它
+            string args = IsDirectory
+                ? $"\"{FullPath}\""
+                : $"/select,\"{FullPath}\"";
+            Process.Start(new ProcessStartInfo("explorer.exe", args) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(ex.Message, "Open in Explorer failed", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private void CopyPath()
+    {
+        try
+        {
+            Clipboard.SetText(FullPath);
+        }
+        catch (Exception)
+        {
+            // Clipboard 偶发 OpenClipboard failed,简单忽略
+        }
     }
 }

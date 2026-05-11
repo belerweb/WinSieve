@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Threading;
 using WinSieve.ViewModels;
 
@@ -41,13 +42,10 @@ public partial class MainWindow : Window
         {
             ColumnsScroller.UpdateLayout();
 
-            // ExtentWidth 是所有列加起来的总宽,ViewportWidth 是当前可见宽度。
-            // 滚到 ExtentWidth - ViewportWidth 即把最右列对齐到右边缘。
             var target = ColumnsScroller.ExtentWidth - ColumnsScroller.ViewportWidth;
             if (target < 0) target = 0;
             ColumnsScroller.ScrollToHorizontalOffset(target);
 
-            // 顺手把新加入的列容器内可视位置也校正一下
             if (e.NewItems is { Count: > 0 } newItems
                 && newItems[0] is object newColumn
                 && ColumnsItemsControl.ItemContainerGenerator.ContainerFromItem(newColumn) is FrameworkElement container)
@@ -55,5 +53,17 @@ public partial class MainWindow : Window
                 container.BringIntoView();
             }
         }), DispatcherPriority.Loaded);
+    }
+
+    /// <summary>
+    /// 列右边缘的 Thumb 拖动:实时把 HorizontalChange 累加到 ColumnViewModel.Width。
+    /// Width 自带 clamp(180~800),不用在这里再保护。
+    /// </summary>
+    private void OnColumnResizeDrag(object sender, DragDeltaEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.DataContext is ColumnViewModel col)
+        {
+            col.Width = col.Width + e.HorizontalChange;
+        }
     }
 }

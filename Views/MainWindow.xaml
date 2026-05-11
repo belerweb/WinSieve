@@ -48,118 +48,161 @@
 
                 <ItemsControl.ItemTemplate>
                     <DataTemplate DataType="{x:Type vm:ColumnViewModel}">
-                        <Border Width="300"
-                                Background="{StaticResource ColumnBackgroundBrush}"
-                                BorderBrush="{StaticResource ColumnBorderBrush}"
-                                BorderThickness="0,0,1,0">
-                            <DockPanel>
-                                <!-- 列头(右键也能刷新) -->
-                                <Border DockPanel.Dock="Top"
-                                        Height="30"
-                                        Background="{StaticResource ColumnHeaderBrush}"
-                                        BorderBrush="{StaticResource ColumnBorderBrush}"
-                                        BorderThickness="0,0,0,1">
-                                    <Border.ContextMenu>
-                                        <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-                                            <MenuItem Header="Refresh column" Command="{Binding RefreshCommand}" InputGestureText="F5" />
-                                        </ContextMenu>
-                                    </Border.ContextMenu>
-                                    <TextBlock Text="{Binding Title}"
-                                               Margin="10,0"
-                                               VerticalAlignment="Center"
-                                               FontWeight="SemiBold"
-                                               TextTrimming="CharacterEllipsis"
-                                               Foreground="{StaticResource HeaderTextBrush}" />
-                                </Border>
+                        <Grid Width="{Binding Width, Mode=TwoWay}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
 
-                                <!-- 列内容 -->
-                                <ListBox ItemsSource="{Binding View}"
-                                         SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
-                                         Style="{StaticResource MillerListBoxStyle}">
-                                    <!-- 列空白处右键 → 刷新整列 -->
-                                    <ListBox.ContextMenu>
-                                        <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-                                            <MenuItem Header="Refresh column" Command="{Binding RefreshCommand}" InputGestureText="F5" />
-                                        </ContextMenu>
-                                    </ListBox.ContextMenu>
+                            <Border Grid.Column="0"
+                                    Background="{StaticResource ColumnBackgroundBrush}">
+                                <DockPanel>
+                                    <!-- 列头(右键也能刷新) -->
+                                    <Border DockPanel.Dock="Top"
+                                            Height="30"
+                                            Background="{StaticResource ColumnHeaderBrush}"
+                                            BorderBrush="{StaticResource ColumnBorderBrush}"
+                                            BorderThickness="0,0,0,1">
+                                        <Border.ContextMenu>
+                                            <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                                <MenuItem Header="Refresh column" Command="{Binding RefreshCommand}" InputGestureText="F5" />
+                                            </ContextMenu>
+                                        </Border.ContextMenu>
+                                        <TextBlock Text="{Binding Title}"
+                                                   Margin="10,0"
+                                                   VerticalAlignment="Center"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Foreground="{StaticResource HeaderTextBrush}" />
+                                    </Border>
 
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate DataType="{x:Type vm:FileNodeViewModel}">
-                                            <Grid Height="24">
-                                                <!-- 条目右键 → 刷新 / 删除 -->
-                                                <Grid.ContextMenu>
-                                                    <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
-                                                        <MenuItem Header="Refresh"
-                                                                  Command="{Binding RefreshCommand}"
-                                                                  InputGestureText="F5" />
-                                                        <Separator />
-                                                        <MenuItem Header="Delete to Recycle Bin"
-                                                                  Command="{Binding DeleteCommand}"
-                                                                  InputGestureText="Del" />
-                                                    </ContextMenu>
-                                                </Grid.ContextMenu>
+                                    <!-- 过滤搜索框(可选,空串时全显示) -->
+                                    <Border DockPanel.Dock="Top"
+                                            Background="{StaticResource ColumnHeaderBrush}"
+                                            BorderBrush="{StaticResource ColumnBorderBrush}"
+                                            BorderThickness="0,0,0,1"
+                                            Padding="6,4">
+                                        <TextBox Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged, Delay=120}"
+                                                 Style="{StaticResource FilterTextBoxStyle}"
+                                                 Tag="Filter…" />
+                                    </Border>
 
-                                                <!-- 背景占比条 -->
-                                                <Grid>
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="{Binding RelativeFraction, Converter={StaticResource FractionToGridLength}}" />
-                                                        <ColumnDefinition Width="{Binding RelativeFraction, Converter={StaticResource FractionToGridLength}, ConverterParameter=Inverse}" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <Rectangle Grid.Column="0" Fill="{StaticResource SizeBarBrush}" />
+                                    <!-- 列内容 -->
+                                    <ListBox ItemsSource="{Binding View}"
+                                             SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
+                                             Style="{StaticResource MillerListBoxStyle}">
+                                        <!-- 列空白处右键 → 刷新整列 -->
+                                        <ListBox.ContextMenu>
+                                            <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                                <MenuItem Header="Refresh column" Command="{Binding RefreshCommand}" InputGestureText="F5" />
+                                            </ContextMenu>
+                                        </ListBox.ContextMenu>
+
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:FileNodeViewModel}">
+                                                <Grid Height="24">
+                                                    <!-- 条目右键 → 刷新 / 删除 / Open / Copy -->
+                                                    <Grid.ContextMenu>
+                                                        <ContextMenu DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                                                            <MenuItem Header="Open in Explorer"
+                                                                      Command="{Binding OpenInExplorerCommand}" />
+                                                            <MenuItem Header="Copy path"
+                                                                      Command="{Binding CopyPathCommand}" />
+                                                            <Separator />
+                                                            <MenuItem Header="Refresh"
+                                                                      Command="{Binding RefreshCommand}"
+                                                                      InputGestureText="F5" />
+                                                            <Separator />
+                                                            <MenuItem Header="Delete to Recycle Bin"
+                                                                      Command="{Binding DeleteCommand}"
+                                                                      InputGestureText="Del" />
+                                                        </ContextMenu>
+                                                    </Grid.ContextMenu>
+
+                                                    <!-- 背景占比条 -->
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="{Binding RelativeFraction, Converter={StaticResource FractionToGridLength}}" />
+                                                            <ColumnDefinition Width="{Binding RelativeFraction, Converter={StaticResource FractionToGridLength}, ConverterParameter=Inverse}" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <Rectangle Grid.Column="0" Fill="{StaticResource SizeBarBrush}" />
+                                                    </Grid>
+
+                                                    <!-- 前景:大小 / 单位 / 图标 / 名称 / 容量 / 箭头 -->
+                                                    <Grid Margin="8,0">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="56" />
+                                                            <ColumnDefinition Width="28" />
+                                                            <ColumnDefinition Width="20" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="14" />
+                                                        </Grid.ColumnDefinitions>
+
+                                                        <TextBlock Grid.Column="0"
+                                                                   Text="{Binding SizeText}"
+                                                                   Foreground="{StaticResource SizeForegroundBrush}"
+                                                                   TextAlignment="Right"
+                                                                   VerticalAlignment="Center"
+                                                                   Typography.NumeralAlignment="Tabular" />
+
+                                                        <TextBlock Grid.Column="1"
+                                                                   Text="{Binding SizeUnit}"
+                                                                   Foreground="{StaticResource SizeForegroundBrush}"
+                                                                   Margin="6,0,0,0"
+                                                                   VerticalAlignment="Center" />
+
+                                                        <Image Grid.Column="2"
+                                                               Source="{Binding Icon}"
+                                                               Width="16" Height="16"
+                                                               Margin="4,0,0,0"
+                                                               VerticalAlignment="Center"
+                                                               RenderOptions.BitmapScalingMode="HighQuality" />
+
+                                                        <TextBlock Grid.Column="3"
+                                                                   Text="{Binding Name}"
+                                                                   Margin="4,0,0,0"
+                                                                   VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   ToolTip="{Binding FullPath}" />
+
+                                                        <TextBlock Grid.Column="4"
+                                                                   Text="{Binding CapacityText}"
+                                                                   Foreground="{StaticResource MutedTextBrush}"
+                                                                   Margin="6,0,0,0"
+                                                                   VerticalAlignment="Center"
+                                                                   FontSize="11"
+                                                                   Typography.NumeralAlignment="Tabular" />
+
+                                                        <TextBlock Grid.Column="5"
+                                                                   Text="&#x25B6;"
+                                                                   FontSize="9"
+                                                                   Foreground="{StaticResource ChevronBrush}"
+                                                                   VerticalAlignment="Center"
+                                                                   HorizontalAlignment="Center"
+                                                                   Visibility="{Binding IsDirectory, Converter={StaticResource BoolToVisibility}}" />
+                                                    </Grid>
                                                 </Grid>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </DockPanel>
+                            </Border>
 
-                                                <!-- 前景:大小数值 / 单位 / 名称 / 容量(仅驱动器) / 文件夹箭头 -->
-                                                <Grid Margin="8,0">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="56" />
-                                                        <ColumnDefinition Width="28" />
-                                                        <ColumnDefinition Width="*" />
-                                                        <ColumnDefinition Width="Auto" />
-                                                        <ColumnDefinition Width="14" />
-                                                    </Grid.ColumnDefinitions>
-
-                                                    <TextBlock Grid.Column="0"
-                                                               Text="{Binding SizeText}"
-                                                               Foreground="{StaticResource SizeForegroundBrush}"
-                                                               TextAlignment="Right"
-                                                               VerticalAlignment="Center"
-                                                               Typography.NumeralAlignment="Tabular" />
-
-                                                    <TextBlock Grid.Column="1"
-                                                               Text="{Binding SizeUnit}"
-                                                               Foreground="{StaticResource SizeForegroundBrush}"
-                                                               Margin="6,0,0,0"
-                                                               VerticalAlignment="Center" />
-
-                                                    <TextBlock Grid.Column="2"
-                                                               Text="{Binding Name}"
-                                                               Margin="6,0,0,0"
-                                                               VerticalAlignment="Center"
-                                                               TextTrimming="CharacterEllipsis"
-                                                               ToolTip="{Binding FullPath}" />
-
-                                                    <TextBlock Grid.Column="3"
-                                                               Text="{Binding CapacityText}"
-                                                               Foreground="{StaticResource MutedTextBrush}"
-                                                               Margin="6,0,0,0"
-                                                               VerticalAlignment="Center"
-                                                               FontSize="11"
-                                                               Typography.NumeralAlignment="Tabular" />
-
-                                                    <TextBlock Grid.Column="4"
-                                                               Text="&#x25B6;"
-                                                               FontSize="9"
-                                                               Foreground="{StaticResource ChevronBrush}"
-                                                               VerticalAlignment="Center"
-                                                               HorizontalAlignment="Center"
-                                                               Visibility="{Binding IsDirectory, Converter={StaticResource BoolToVisibility}}" />
-                                                </Grid>
-                                            </Grid>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
-                            </DockPanel>
-                        </Border>
+                            <!-- 列宽拖动手柄(右边缘 4px) -->
+                            <Thumb Grid.Column="1"
+                                   Width="4"
+                                   Cursor="SizeWE"
+                                   Background="{StaticResource ColumnBorderBrush}"
+                                   DragDelta="OnColumnResizeDrag"
+                                   HorizontalAlignment="Right">
+                                <Thumb.Template>
+                                    <ControlTemplate TargetType="Thumb">
+                                        <Border Background="{TemplateBinding Background}" />
+                                    </ControlTemplate>
+                                </Thumb.Template>
+                            </Thumb>
+                        </Grid>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>

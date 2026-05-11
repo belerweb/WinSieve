@@ -45,19 +45,6 @@ jobs:
           "tag=$raw"       | Out-File -FilePath $env:GITHUB_OUTPUT -Append
           Write-Host "Version: $clean"
 
-      - name: Publish self-contained (single exe)
-        run: >
-          dotnet publish WinSieve.csproj
-          -c Release
-          -r ${{ matrix.rid }}
-          --self-contained true
-          -p:PublishSingleFile=true
-          -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:EnableCompressionInSingleFile=true
-          -p:DebugType=embedded
-          -p:Version=${{ steps.ver.outputs.version }}
-          -o publish/${{ matrix.rid }}-self-contained
-
       - name: Publish framework-dependent
         run: >
           dotnet publish WinSieve.csproj
@@ -66,27 +53,19 @@ jobs:
           --self-contained false
           -p:DebugType=embedded
           -p:Version=${{ steps.ver.outputs.version }}
-          -o publish/${{ matrix.rid }}-framework-dependent
+          -o publish/${{ matrix.rid }}
 
-      - name: Zip artifacts
+      - name: Zip artifact
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-
-          $sc  = "dist/WinSieve-${{ steps.ver.outputs.version }}-${{ matrix.rid }}-self-contained.zip"
-          $fwd = "dist/WinSieve-${{ steps.ver.outputs.version }}-${{ matrix.rid }}-framework-dependent.zip"
-
+          $zip = "dist/WinSieve-${{ steps.ver.outputs.version }}-${{ matrix.rid }}.zip"
           Compress-Archive `
-            -Path publish/${{ matrix.rid }}-self-contained/* `
-            -DestinationPath $sc
-
-          Compress-Archive `
-            -Path publish/${{ matrix.rid }}-framework-dependent/* `
-            -DestinationPath $fwd
-
+            -Path publish/${{ matrix.rid }}/* `
+            -DestinationPath $zip
           Get-ChildItem dist | Format-Table Name, Length
 
-      - name: Upload artifacts (workflow run)
+      - name: Upload artifact (workflow run)
         uses: actions/upload-artifact@v4
         with:
           name: WinSieve-${{ matrix.rid }}
@@ -115,3 +94,14 @@ jobs:
           generate_release_notes: true
           draft: false
           prerelease: ${{ contains(github.ref_name, '-') }}
+          body: |
+            ## WinSieve ${{ github.ref_name }}
+
+            Framework-dependent builds. **Requires [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) installed on your machine.**
+
+            | Architecture | File |
+            | --- | --- |
+            | x64 | `WinSieve-*-win-x64.zip` |
+            | arm64 | `WinSieve-*-win-arm64.zip` |
+
+            Unzip and run `WinSieve.exe`.

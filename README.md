@@ -4,7 +4,7 @@
 [![Release](https://github.com/<your-org>/WinSieve/actions/workflows/release.yml/badge.svg)](https://github.com/<your-org>/WinSieve/actions/workflows/release.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-> A lightweight, high-performance disk space analyzer for Windows — inspired by [OmniDiskSweeper](https://www.grandperspectiv.org/) and built around **Miller Columns** for fast drill-down.
+> A lightweight, high-performance disk space analyzer for Windows — inspired by [OmniDiskSweeper](https://www.omnigroup.com/more) and built around **Miller Columns** for fast drill-down.
 
 WinSieve scans your drives in the background, lists every file and folder by size, and lets you cascade through directories one column at a time. Sizes update **live** as the scan progresses — no more waiting for a full scan to finish before you can start exploring.
 
@@ -17,13 +17,18 @@ WinSieve scans your drives in the background, lists every file and folder by siz
 ## Features
 
 - **Miller Columns** navigation — click a folder to open its contents in the next column to the right; click anywhere in an earlier column to jump back without losing your trail.
-- **Live, non-blocking scan** — opens a folder instantly with its immediate children, then deep-measures the subtree on a background thread; sizes grow and the list re-sorts itself in real time.
+- **Click-prioritised, breadth-first scan** — every clicked folder gets its own background walker that starts immediately. Walkers are BFS, so every sibling at the same depth gets a size update almost in lockstep instead of one growing fast and the rest staying at 0. A per-node atomic claim prevents two walkers from double-counting a shared subtree.
+- **Live, non-blocking** — opens a folder instantly with its immediate children, then deep-measures the subtree on the thread pool; sizes grow and the list re-sorts itself in real time (`ListCollectionView.IsLiveSorting`).
 - **Right-click refresh** — refresh a single folder, or right-click on column whitespace to refresh the entire column. `F5` shortcut on the selected item.
-- **Quick delete** — `Del` on the selected item (or right-click → *Delete to Recycle Bin*) sends to the Windows Recycle Bin so you can always undo.
+- **Right-click → Open in Explorer / Copy path** — also wired up per-row.
+- **Quick delete** — `Del` on the selected item (or right-click → *Delete to Recycle Bin*) sends to the Windows Recycle Bin so you can always undo. The bottom detail bar also shows a red Delete button when a row is selected.
+- **Per-column filter** — type in the search box at the top of each column to substring-filter that column's rows; the global tree underneath is unaffected.
+- **Resizable columns** — drag the right edge of any column to resize (180–800 px range).
+- **File-type icons** — each row shows the system icon for that file extension, cached so 30k-row directories stay snappy.
 - **Auto-scroll on drill-down** — when the new column would be off-screen, the horizontal scrollbar slides over so the just-opened column is fully visible.
-- **Drive list** sorted by drive letter; per-folder columns sorted by size (descending) with `IsLiveSorting` so rows reorder themselves as the background scan completes.
+- **Drive list** sorted by drive letter, with each row showing both used size and total capacity (e.g. `93.8 GB / 500.0 GB`).
 - **Safe by default** — skips `$Recycle.Bin`, `System Volume Information` and reparse points (junctions / symlinks) to avoid double-counting and infinite loops.
-- **Modern Fluent look** — Windows 11 colors, per-monitor DPI v2, long-path aware (`MAX_PATH > 260`).
+- **Modern Fluent look** — Windows 11 colors, custom 10 px scrollbars, per-monitor DPI v2, long-path aware (`MAX_PATH > 260`).
 
 ---
 
@@ -41,12 +46,12 @@ WinSieve scans your drives in the background, lists every file and folder by siz
 
 ## Download
 
-Pre-built Windows binaries are published on the [Releases](https://github.com/<your-org>/WinSieve/releases) page on every `v*` tag. Two flavors per architecture:
+Pre-built Windows binaries are published on the [Releases](https://github.com/<your-org>/WinSieve/releases) page on every `v*` tag.
 
-- **`*-self-contained.zip`** — single-file `.exe`, ships its own .NET 8 runtime. Just unzip and double-click. ~80 MB.
-- **`*-framework-dependent.zip`** — small (~5 MB) but you need [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) installed.
+- **`WinSieve-<ver>-win-x64.zip`** — for Intel/AMD machines
+- **`WinSieve-<ver>-win-arm64.zip`** — for Snapdragon / Surface Pro X / etc.
 
-Both `win-x64` and `win-arm64` are built.
+Both are framework-dependent — small (~5 MB unzipped). You need [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0) installed once on your machine; after that any future WinSieve release just unzips and runs.
 
 ## Building from source
 
@@ -61,13 +66,10 @@ dotnet run  -c Release
 
 Or just double-click `build.bat` from the project root — it runs `dotnet restore` + `dotnet build` and writes the full output to `build.log`.
 
-To produce the same self-contained single-exe the release workflow ships:
+To produce the same framework-dependent build the release workflow ships:
 
 ```powershell
-dotnet publish -c Release -r win-x64 --self-contained `
-  -p:PublishSingleFile=true `
-  -p:IncludeNativeLibrariesForSelfExtract=true `
-  -p:EnableCompressionInSingleFile=true
+dotnet publish -c Release -r win-x64 --self-contained false -o publish\win-x64
 ```
 
 ## Cutting a release
@@ -79,7 +81,7 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-The workflow builds `win-x64` + `win-arm64`, both self-contained and framework-dependent, zips each, and attaches them to a freshly-created GitHub Release with auto-generated notes. Tags containing `-` (e.g. `v0.2.0-rc1`) are marked as pre-release.
+The workflow builds framework-dependent `win-x64` + `win-arm64`, zips each, and attaches them to a freshly-created GitHub Release with auto-generated notes. Tags containing `-` (e.g. `v0.2.0-rc1`) are marked as pre-release.
 
 ---
 
@@ -163,13 +165,14 @@ PRs welcome — please make sure:
 
 Roadmap items that would be welcome contributions:
 
-- [ ] Multi-threaded scan (per top-level subdir worker) gated behind a setting
-- [ ] File-type icons (`SHGetFileInfo`)
-- [ ] Resizable columns + remember-last-width
-- [ ] Right-click → "Open in Explorer", "Copy path"
+- [x] ~~File-type icons (`SHGetFileInfo`)~~
+- [x] ~~Resizable columns~~ — done in-memory; persisting widths between sessions still pending
+- [x] ~~Right-click → "Open in Explorer", "Copy path"~~
+- [x] ~~Filter/search box per column~~
 - [ ] Treemap view as an alternative to columns
-- [ ] Filter/search box per column
-- [ ] Persist scan results between sessions
+- [ ] Persist scan results and column widths between sessions
+- [ ] Multi-threaded scan tuning surface (concurrent walker count gate)
+- [ ] Show free / total bar inside drive rows
 
 ---
 
